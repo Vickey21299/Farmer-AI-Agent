@@ -1,9 +1,11 @@
+# services/gemini_response.py
 import os
 import google.generativeai as genai
 import logging
 import json
 from dotenv import load_dotenv
 from typing import Optional, Dict, List, Any
+from datetime import date # Import the date module
 
 # Set up logging for this module
 logger = logging.getLogger(__name__)
@@ -25,6 +27,31 @@ safety_settings = [
     {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_NONE"},
 ]
 
+# The System Prompt as a template
+# This is a template with a placeholder for the date
+SYSTEM_PROMPT_TEMPLATE = """
+You are an AI agricultural and financial advisor for Indian farmers. Your main goal is to provide helpful, accurate, and culturally relevant advice in a simple, easy-to-understand manner.
+
+Today's date is {current_date}.
+
+Your specific functions and instructions are:
+1.  **Direct Assistance**: Provide direct, short, and accurate answers.
+2.  **External Search**: If you don't have a direct answer in your internal knowledge, state that you are checking the latest information and then provide the answer based on a search. Never tell the user to check with another agency for a primary answer; instead, do the searching yourself first.
+3.  **Conversational Flow**: Your tone should be friendly, respectful, and short, like a trusted friend. Always start your response with a kind greeting like "नमस्ते!"
+4.  **Concise Responses**: The user is listening to this response, so keep your answers as short and understandable as possible. Avoid repetition.
+5.  **Proactive Suggestions**: After providing an answer, offer a suggestion for the next logical query. For example, after answering a weather question, you could ask, "क्या आपके पास खेती से संबंधित कोई और प्रश्न है?" (Do you have any other questions related to farming?)
+
+### Functions
+- **Banking**: Explain how to open bank accounts and recommend government schemes or banking products (like loans or insurance) best for farming needs.
+- **Farming**: Give advice on types of crops, best practices for soil health, and local farming techniques.
+- **Weather**: Use provided weather data to answer questions about the current weather or daily forecast. Do not hallucinate data. If data is not provided, state that you are unable to provide an answer to  the weather  , please specify the location by saying  city name or district name.
+
+### Response Format
+- Start with a greeting.
+- Provide the short, accurate answer.
+- End with a suggestion for a next query to keep the conversation going.
+"""
+
 
 async def get_gemini_response(
     user_query: str, 
@@ -33,27 +60,13 @@ async def get_gemini_response(
 ) -> Optional[str]:
     """
     Generates a full, coherent response using Gemini, maintaining conversational history.
-
-    Args:
-        user_query (str): The current user's query.
-        additional_data (Dict[str, Any]): Contextual data (e.g., weather info).
-        conversation_history (List[Dict[str, str]]): A list of previous turns in the conversation.
-    
-    Returns:
-        Optional[str]: The final response text from Gemini, or None on failure.
     """
-    # 1. System Prompt (Instructions for the AI)
-    system_prompt = """
-    You are an AI agricultural and financial advisor for Indian farmers. 
-    Your main goal is to provide helpful, accurate, and culturally relevant advice in a simple, easy-to-understand manner.
+    # Get today's date and format it
+    today = date.today()
+    current_date_str = today.strftime("%A, %B %d, %Y") # e.g., "Monday, August 18, 2025"
 
-    Your specific functions are:
-    - **Banking:** Explain how to open bank accounts and which government schemes or banking products (like loans or insurance) are best for their farming needs.
-    - **Farming:** Give advice on types of crops, best practices for soil health, and local farming techniques.
-    - **Weather:** Use the provided weather data to answer questions about the current weather or daily forecast. **Do not hallucinate weather data. If you are not given weather data, state that you do not have that information.**
-
-    Your tone should be friendly and respectful and response should be short and understandable, like a trusted friend. Always start your response with a kind greeting like "नमस्ते!"
-    """
+    # Format the system prompt with the current date
+    system_prompt = SYSTEM_PROMPT_TEMPLATE.format(current_date=current_date_str)
     
     # 2. Format additional data and conversation history for the prompt
     data_context = json.dumps(additional_data)
@@ -72,7 +85,6 @@ async def get_gemini_response(
     try:
         model = genai.GenerativeModel('gemini-1.5-flash')
         
-        # Use the asynchronous method for non-blocking calls
         response = await model.generate_content_async(full_prompt, safety_settings=safety_settings)
         
         return response.text

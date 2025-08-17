@@ -1,3 +1,4 @@
+import json
 import uvicorn
 import os
 from fastapi import FastAPI, Request, Form, HTTPException
@@ -5,8 +6,18 @@ from fastapi.responses import Response
 from twilio.twiml.voice_response import VoiceResponse, Gather, Say, Redirect
 from services.twilio_service import make_outbound_call
 from services.gemini_response import get_gemini_response
+from services.tools.weather import get_weather_info_by_city
+from services.nlu import analyze_query_with_gemini
+from services.nlu import NluResult
+import logging
 
 app = FastAPI()
+
+# --- FIX: Configure the logging system at the very beginning ---
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+# Set up the logger for this module
+logger = logging.getLogger(__name__)
 
 def get_welcome_twiml(gather_url: str) -> str:
     """
@@ -42,6 +53,77 @@ def get_response_twiml(text_to_speak: str, next_url: str) -> str:
     # The <Redirect> verb keeps the conversation alive by sending the call back to the webhook
     response.redirect(url=next_url, method='POST')
     return str(response)
+
+# Placeholder for a simulated data retrieval tool
+def get_retrieved_data(nlu_result: dict):
+    """
+    Uses NLU result to call a real data retrieval function.
+    """
+    intent = nlu_result.get("intent")
+    entities = nlu_result.get("entities", [])
+    
+    additional_data = {}
+
+    if intent == "weather_forecast":
+        location = next((e['value'] for e in entities if e['type'] == 'location'), "लखनऊ")
+        weather_info = get_weather_info_by_city(location)
+        if weather_info:
+            additional_data["weather_data"] = weather_info
+
+    # You would add similar logic for other intents
+    # elif intent == "market_price_query":
+    #     # ... call get_market_price_data()
+    
+    return additional_data
+
+# The core /check endpoint
+@app.post("/check")
+async def check_nlu_and_rag_response(text_query: str = Form(...)):
+    """
+    An endpoint to check the NLU -> RAG -> Gemini response flow via text.
+    """
+    try:
+        logger.info(f"Received query for /check endpoint: '{text_query}'")
+        
+        # Step 1: Get NLU result from the query
+        logger.info("Step 1: Analyzing query with NLU model...")
+        nlu_result = await analyze_query_with_gemini(user_query=text_query)
+
+        if not nlu_result:
+            logger.error("NLU analysis failed. Returning error.")
+            return {"status": "error", "message": "NLU analysis failed."}
+        
+        logger.info(f"NLU analysis successful. Intent: {nlu_result.intent}, Entities: {nlu_result.entities}")
+        
+        # Step 2: Retrieve data based on the NLU result
+        logger.info("Step 2: Retrieving data based on NLU result...")
+        retrieved_data = get_retrieved_data(nlu_result.dict())
+        logger.info(f"Data retrieved: {json.dumps(retrieved_data)}")
+        
+        # Step 3: Get the final response from Gemini with the retrieved data
+        logger.info("Step 3: Generating final response with Gemini...")
+        final_response = await get_gemini_response(
+            user_query=text_query,
+            additional_data=retrieved_data
+        )
+
+        if not final_response:
+            logger.error("Gemini response failed. Returning error.")
+            return {"status": "error", "message": "Gemini response failed."}
+        
+        logger.info("Final response generated successfully.")
+        
+        return {
+            "status": "success",
+            "message": "NLU, RAG, and Gemini response successful.",
+            "nlu_result": nlu_result.dict(),
+            "retrieved_data": retrieved_data,
+            "final_response": final_response,
+        }
+    except Exception as e:
+        logger.error(f"An error occurred in /check endpoint: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
+
 
 @app.post("/voice")
 async def handle_voice_webhook(request: Request, SpeechResult: str = Form(None)):
