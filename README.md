@@ -32,8 +32,7 @@ An intelligent voice-based assistant that helps Indian farmers with weather upda
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/farmer-ai-agent.git
-cd farmer-ai-agent
+git clone [https://github.com/Vickey21299/Farmer-AI-Agent.git]
 ```
 
 2. Create and activate virtual environment:
