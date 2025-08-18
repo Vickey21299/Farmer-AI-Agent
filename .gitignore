@@ -2,7 +2,7 @@
 .env
 *.env
 .env.*
-credentials.json
+voice-banking-fd409-cd4267c15887.json
 *.pem
 *.key
 config.ini
