@@ -23,6 +23,7 @@ def get_welcome_twiml(gather_url: str) -> str:
     """
     Generates TwiML for the initial welcome message and to start gathering input.
     """
+    # Use your existing logic
     response = VoiceResponse()
     # The <Gather> verb listens for user input. It must wrap the <Say> verb.
     gather = Gather(
@@ -72,7 +73,7 @@ def get_retrieved_data(nlu_result: dict):
 
     # You would add similar logic for other intents
     # elif intent == "market_price_query":
-    #     # ... call get_market_price_data()
+    #      # ... call get_market_price_data()
     
     return additional_data
 
@@ -131,12 +132,15 @@ async def handle_voice_webhook(request: Request, SpeechResult: str = Form(None))
     This webhook handles the entire conversational flow.
     It's the target for both the initial call and subsequent redirects.
     """
-    ngrok_url = os.getenv("VERCEL_URL")
-    if not ngrok_url:
-        raise HTTPException(status_code=500, detail="NGROK_URL environment variable is not set.")
+    # Dynamic Host detection for Vercel
+    vercel_url = os.getenv("VERCEL_URL")
+    if vercel_url:
+        host_url = f"https://{vercel_url}"
+    else:
+        host_url = os.getenv("NGROK_URL", f"https://{request.url.hostname}")
     
     # The URL to redirect to for the next turn
-    next_url = f"{ngrok_url}/voice"
+    next_url = f"{host_url}/voice"
 
     # If SpeechResult is present, it means the user has spoken.
     if SpeechResult:
@@ -160,17 +164,20 @@ async def handle_voice_webhook(request: Request, SpeechResult: str = Form(None))
     return Response(twiml, media_type="application/xml")
 
 @app.post("/make_call")
-async def start_outbound_call(to_number: str = Form(...)):
+async def start_outbound_call(request: Request, to_number: str = Form(...)):
     """
     An endpoint to initiate an outbound call to a given number.
     This is what you call from /docs.
     """
-    ngrok_url = os.getenv("VERCEL_URL")
-    if not ngrok_url:
-        raise HTTPException(status_code=500, detail="NGROK_URL environment variable is not set.")
+    # Dynamic Host detection for Vercel
+    vercel_url = os.getenv("VERCEL_URL")
+    if vercel_url:
+        host_url = f"https://{vercel_url}"
+    else:
+        host_url = os.getenv("NGROK_URL", f"https://{request.url.hostname}")
 
     # The webhook URL Twilio will hit to start the conversation
-    webhook_url = f"{ngrok_url}/voice"
+    webhook_url = f"{host_url}/voice"
 
     # Use your service function to make the call
     call_result = make_outbound_call(to_number=to_number, webhook_url=webhook_url)
@@ -181,11 +188,9 @@ async def start_outbound_call(to_number: str = Form(...)):
         raise HTTPException(status_code=500, detail=call_result.get("message"))
 
 if __name__ == "__main__":
-    ngrok_url = os.getenv("VERCEL_URL")
-    if not ngrok_url:
-        print("Warning: NGROK_URL environment variable not set. The /make_call endpoint will not work correctly.")
-        
-    print(f"FastAPI app is running and listening for webhooks at {ngrok_url}/voice.")
+    # Local dev helpers
+    local_url = os.getenv("VERCEL_URL", "http://127.0.0.1:5000")
+    print(f"FastAPI app is running and listening for webhooks at {local_url}/voice.")
     print("Go to http://127.0.0.1:5000/docs to use the /make_call endpoint.")
     
     uvicorn.run(app, host="0.0.0.0", port=5000)
