@@ -131,7 +131,7 @@ async def handle_voice_webhook(request: Request, SpeechResult: str = Form(None))
     This webhook handles the entire conversational flow.
     It's the target for both the initial call and subsequent redirects.
     """
-    ngrok_url = os.getenv("NGROK_URL")
+    ngrok_url = os.getenv("VERCEL_URL")
     if not ngrok_url:
         raise HTTPException(status_code=500, detail="NGROK_URL environment variable is not set.")
     
@@ -165,7 +165,7 @@ async def start_outbound_call(to_number: str = Form(...)):
     An endpoint to initiate an outbound call to a given number.
     This is what you call from /docs.
     """
-    ngrok_url = os.getenv("NGROK_URL")
+    ngrok_url = os.getenv("VERCEL_URL")
     if not ngrok_url:
         raise HTTPException(status_code=500, detail="NGROK_URL environment variable is not set.")
 
@@ -181,7 +181,7 @@ async def start_outbound_call(to_number: str = Form(...)):
         raise HTTPException(status_code=500, detail=call_result.get("message"))
 
 if __name__ == "__main__":
-    ngrok_url = os.getenv("NGROK_URL")
+    ngrok_url = os.getenv("VERCEL_URL")
     if not ngrok_url:
         print("Warning: NGROK_URL environment variable not set. The /make_call endpoint will not work correctly.")
         
