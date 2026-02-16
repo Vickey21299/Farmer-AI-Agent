@@ -40,7 +40,7 @@ async def get_llm_response(full_prompt: str, is_json: bool = False) -> Optional[
     if not GEMINI_API_KEY:
         return None
     try:
-        model = genai.GenerativeModel('gemini-1.5-flash')
+        model = genai.GenerativeModel('gemini-2.5-flash')
         
         config = {"temperature": 0.1}
         if is_json:
